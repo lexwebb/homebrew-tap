@@ -1,12 +1,12 @@
 class Quartermaster < Formula
-  desc "Personal AI ops agent: watches your GitHub/Slack + local AI session fleet across all repos"
+  desc "AI ops agent watching your GitHub, Slack, and local AI session fleet"
   homepage "https://github.com/lexwebb/quartermaster"
   url "https://github.com/lexwebb/quartermaster/archive/refs/tags/v3.0.0.tar.gz"
   sha256 "e571ae09d5f5c152ae8cbe2d112898d068fafbd6e8e5744b3a2b3ebaf9210f72"
   license "PolyForm-Noncommercial-1.0.0"
 
-  depends_on "node"
   depends_on "git"
+  depends_on "node"
 
   def install
     # Bundle the JS with esbuild (needs devDeps), then keep only the runtime natives the
@@ -24,7 +24,7 @@ class Quartermaster < Formula
       src = buildpath/"node_modules"/m
       cp_r(src, lean/m) if src.exist?
     end
-    rm_rf buildpath/"node_modules"
+    rm_r buildpath/"node_modules"
     mv lean, buildpath/"node_modules"
 
     # Install the built app into libexec, then point the launcher at it.
