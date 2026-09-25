@@ -6,16 +6,21 @@ class Quartermaster < Formula
   license "PolyForm-Noncommercial-1.0.0"
 
   depends_on "git"
-  depends_on "node"
+  # Pin node@22 (LTS): better-sqlite3 + sqlite-vec ship prebuilt natives for it, so the
+  # install uses prebuild-install instead of compiling from source (which fails against
+  # Homebrew's bleeding-edge `node`). node@22 is keg-only, so we call its bin explicitly.
+  depends_on "node@22"
 
   def install
-    # Bundle the JS with esbuild (needs devDeps), then keep only the runtime natives the
-    # bundle marks external (better-sqlite3 + sqlite-vec). The 141MB embedding brain is NOT
-    # installed — it's optional and provided at runtime by `ollama` if the user wants memory.
-    system "npm", "ci", "--include=dev"
-    system "npm", "run", "build"
+    node22 = Formula["node@22"]
+    npm = node22.opt_bin/"npm"
 
-    # Prune node_modules down to just the unbundleable native runtime deps.
+    # Bundle the JS with esbuild (needs devDeps), then keep only the runtime natives the
+    # bundle marks external. The 141MB embedding brain is NOT installed — it's optional and
+    # provided at runtime by `ollama` if the user wants memory.
+    system npm, "ci", "--include=dev"
+    system npm, "run", "build"
+
     keep = %w[better-sqlite3 sqlite-vec sqlite-vec-darwin-arm64 sqlite-vec-darwin-x64
               sqlite-vec-linux-x64 sqlite-vec-linux-arm64 bindings prebuild-install file-uri-to-path]
     lean = buildpath/"node_modules_lean"
@@ -27,9 +32,12 @@ class Quartermaster < Formula
     rm_r buildpath/"node_modules"
     mv lean, buildpath/"node_modules"
 
-    # Install the built app into libexec, then point the launcher at it.
     libexec.install "dist", "node_modules", "prompts", "bin", "package.json"
-    (bin/"quartermaster").write_env_script libexec/"bin/quartermaster", QM_HOME: libexec
+    # Launcher runs `node dist/*.js`; put node@22 first on PATH so it finds the matching
+    # node the natives were prebuilt for, and point QM_CODE at libexec.
+    (bin/"quartermaster").write_env_script libexec/"bin/quartermaster",
+                                            QM_CODE: libexec,
+                                            PATH:    "#{node22.opt_bin}:$PATH"
     bin.install_symlink "quartermaster" => "qm"
   end
 
